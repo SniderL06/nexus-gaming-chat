@@ -1917,8 +1917,27 @@ function callPeer(remotePeerId, remoteName) {
                 reconnectAttempts++;
                 const delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts), 6000) + Math.random() * 500;
                 setTimeout(() => {
-                    if (state.activeVoiceChannel && isMultiplayerMode && !activePeers.has(remotePeerId)) {
-                        callPeer(remotePeerId, remoteName);
+                    if (!state.activeVoiceChannel || !isMultiplayerMode) return;
+                    // Buscar el peerId FRESCO en presencia — PeerJS puede haber asignado
+                    // un ID nuevo al reconectarse, el del closure puede estar obsoleto.
+                    let freshPeerId = null;
+                    if (presenceChannel) {
+                        const presState = presenceChannel.presenceState();
+                        Object.values(presState).forEach(list => {
+                            list.forEach(p => {
+                                if (p.name === remoteName && p.peerId && !p.peerId.startsWith('nexus_')) {
+                                    freshPeerId = p.peerId;
+                                }
+                            });
+                        });
+                    }
+                    const targetPeerId = freshPeerId || remotePeerId;
+                    // Si el ID cambió, limpiar la entrada zombie del viejo
+                    if (freshPeerId && freshPeerId !== remotePeerId && activePeers.has(remotePeerId)) {
+                        activePeers.delete(remotePeerId);
+                    }
+                    if (!activePeers.has(targetPeerId)) {
+                        callPeer(targetPeerId, remoteName);
                     }
                 }, delay);
             } else if (iceState === 'connected' || iceState === 'completed') {
