@@ -2185,15 +2185,17 @@ export function cleanUpRemoteScreen(peerId) {
         if (streamContainer) streamContainer.classList.add('hidden');
         if (placeholder) placeholder.classList.remove('hidden');
     } else {
-        // Fallback: limpiar el visor que esté sin stream activo o pausado
-        if (remoteVideo2 && (!remoteVideo2.srcObject || remoteVideo2.paused)) {
-            remoteVideo2.srcObject = null;
+        // Fallback: solo limpiar visores que realmente NO tienen ningún stream.
+        // NO usar .paused — el video puede estar pausado brevemente esperando a play()
+        // y limpiarlo causaría pantalla negra (race condition con setTimeout 100ms).
+        if (remoteVideo2 && !remoteVideo2.srcObject) {
             if (streamContainer2) streamContainer2.classList.add('hidden');
-        } else if (remoteVideo && (!remoteVideo.srcObject || remoteVideo.paused)) {
-            remoteVideo.srcObject = null;
+        } else if (remoteVideo && !remoteVideo.srcObject) {
             if (streamContainer) streamContainer.classList.add('hidden');
             if (placeholder) placeholder.classList.remove('hidden');
         }
+        // Si ambos visores tienen srcObject, no tocar nada — dejar que los tracks
+        // 'ended' disparen cleanUpRemoteScreen con el peerId correcto más adelante.
     }
     console.log(`[Stream] Limpieza de transmisión remota de ${peerId} completada.`);
 }
