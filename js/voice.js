@@ -2006,6 +2006,7 @@ function playRemoteStream(peerId, remoteStream) {
             }
 
             targetVideo.srcObject = remoteStream;
+            targetVideo.dataset.streamPeerId = peerId;
             targetVideo.muted = true;
 
             const executeSafePlay = () => {
@@ -2144,24 +2145,36 @@ export function cleanUpRemoteScreen(peerId) {
             }
         }
     }
-    const remoteVideo = document.getElementById('local-stream-video');
-    const streamContainer = document.getElementById('stream-container');
+
+    const remoteVideo  = document.getElementById('local-stream-video');
     const remoteVideo2 = document.getElementById('remote-stream-video-2');
+    const streamContainer  = document.getElementById('stream-container');
     const streamContainer2 = document.getElementById('stream-container-2');
     const placeholder = document.getElementById('stream-placeholder');
 
-    // Verificar si el stream que terminó estaba en el visor 2 o 1
-    const peerData = peerId ? activePeers.get(peerId) : null;
-    const stream = peerData ? peerData.videoStream : null;
+    // Rastrear qué visor pertenece a qué peer usando data-stream-peer-id
+    const v1PeerId = remoteVideo  ? remoteVideo.dataset.streamPeerId  : null;
+    const v2PeerId = remoteVideo2 ? remoteVideo2.dataset.streamPeerId : null;
 
-    if (remoteVideo2 && (remoteVideo2.srcObject === stream || !remoteVideo.srcObject)) {
+    if (remoteVideo2 && v2PeerId === peerId) {
         remoteVideo2.srcObject = null;
+        remoteVideo2.dataset.streamPeerId = '';
         if (streamContainer2) streamContainer2.classList.add('hidden');
-    }
-    if (remoteVideo && (remoteVideo.srcObject === stream || !stream)) {
+    } else if (remoteVideo && v1PeerId === peerId) {
         remoteVideo.srcObject = null;
+        remoteVideo.dataset.streamPeerId = '';
         if (streamContainer) streamContainer.classList.add('hidden');
         if (placeholder) placeholder.classList.remove('hidden');
+    } else {
+        // Fallback: limpiar el visor que esté sin stream activo o pausado
+        if (remoteVideo2 && (!remoteVideo2.srcObject || remoteVideo2.paused)) {
+            remoteVideo2.srcObject = null;
+            if (streamContainer2) streamContainer2.classList.add('hidden');
+        } else if (remoteVideo && (!remoteVideo.srcObject || remoteVideo.paused)) {
+            remoteVideo.srcObject = null;
+            if (streamContainer) streamContainer.classList.add('hidden');
+            if (placeholder) placeholder.classList.remove('hidden');
+        }
     }
     console.log(`[Stream] Limpieza de transmisión remota de ${peerId} completada.`);
 }
